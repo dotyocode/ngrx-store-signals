@@ -1,59 +1,188 @@
-# SignalStore
+# NGRX Signals + Facade (Study Project)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.1.4.
+Este repositório demonstra como usar o **@ngrx/signals** em conjunto com o **padrão Facade** para gerenciar estado em uma aplicação Angular, mantendo o código organizado e testável.
 
-## Development server
+## Índice
 
-To start a local development server, run:
+- [Visão Geral](#visão-geral)
+- [Pré-requisitos](#pré-requisitos)
+- [Instalação](#instalação)
+- [Serviço de Desenvolvimento](#serviço-de-desenvolvimento)
+- [Estrutura do Projeto](#estrutura-do-projeto)
+- [SignalStore](#signalstore)
+- [Facade Pattern](#facade-pattern)
+- [Uso no Componente](#uso-no-componente)
+- [Testes](#testes)
 
-```bash
-ng serve
-```
+---
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Visão Geral
 
-## Code scaffolding
+Neste projeto você verá:
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+- **signalStore**: criação de stores reativos com **@ngrx/signals**
+- **Computed**: seletores derivados usando `computed`
+- **RX Methods**: integração RxJS com `rxMethod`
+- **Hooks**: carregamento inicial com `withHooks(onInit)`
+- **Facade**: encapsulamento de lógica de acesso ao store em um serviço
 
-```bash
-ng generate component component-name
-```
+É ideal para estudo de arquiteturas modernas de state management em Angular.
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+---
 
-```bash
-ng generate --help
-```
+## Pré-requisitos
 
-## Building
+- Node.js ≥ 18
+- Angular CLI ≥ 20.1
 
-To build the project run:
+---
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
+## Instalação
 
 ```bash
-ng e2e
+# clone o repositório
+git clone https://github.com/seu-usuario/ngrx-store-signals.git
+cd ngrx-store-signals
+
+# instale dependências
+npm install
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+---
 
-## Additional Resources
+## Serviço de Desenvolvimento
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+```bash
+# inicia o servidor de desenvolvimento
+npm start    # ou ng serve
+```
+
+Abra o navegador em [http://localhost:4200](http://localhost:4200).
+
+---
+
+## Estrutura do Projeto
+
+```
+src/
+├── app/
+│   ├── components/
+│   │   └── card-book/       # Componente de exibição de livro
+│   ├── store/
+│   │   ├── book/
+│   │   │   ├── book.store.ts   # signalStore principal
+│   │   │   └── books.facade.ts # Padrão Facade para o store
+│   └── features/
+│       └── favorites/      # Componente de favoritos
+└── assets/
+```
+
+---
+
+## SignalStore
+
+O `signalStore` combina:
+
+- **withState**: define o estado inicial
+- **withComputed**: cria seletores reativos
+- **withMethods**: métodos para mutações (`patchState`)
+- **withHooks**: executa ações no `onInit`
+
+Exemplo em `book.store.ts`:
+
+```ts
+export const BooksStore = signalStore(
+  { providedIn: "root" },
+  withState({ books: [], query: "", favorites: [] }),
+  withComputed(({ query, favorites }) => ({
+    booksToShow: computed(() => {
+      return !query() ? favorites() : favorites().filter((b) => b.title.toLowerCase().includes(query().toLowerCase()));
+    }),
+  })),
+  withMethods((store, booksService = inject(BooksService)) => ({
+    loadBooks: rxMethod(pipe(switchMap(() => booksService.getBooks().pipe(tapResponse({ next: (b) => patchState(store, { books: b }) }))))),
+    searchBook: (term: string) => patchState(store, { query: term }),
+    addFavorite: (book: Book) => {
+      patchState(store, (s) => ({
+        favorites: [...s.favorites, { ...book, isFavorite: true }],
+      }));
+    },
+  })),
+  withHooks({ onInit: (s) => s.loadBooks() })
+);
+```
+
+---
+
+## Facade Pattern
+
+O **BooksFacade** encapsula acesso e lógica do store:
+
+```ts
+@Injectable({ providedIn: "root" })
+export class BooksFacade {
+  store = inject(BooksStore);
+  readonly booksToShow = this.store.booksToShow;
+  readonly query = this.store.query;
+
+  load() {
+    this.store.loadBooks();
+  }
+  search(term: string) {
+    this.store.searchBook(term);
+  }
+  toggleFavorite(book: Book) {
+    this.store.addFavorite(book);
+  }
+}
+```
+
+No componente, injete apenas o Facade:
+
+```ts
+@Component({ standalone: true, imports: [FormsModule] })
+export class FavoritesComponent implements OnInit {
+  constructor(public books: BooksFacade) {}
+  ngOnInit() {
+    this.books.load();
+  }
+}
+```
+
+---
+
+## Uso de DevTools
+
+Abra o **Redux DevTools** no navegador e veja o store **BooksStore**:
+
+- Histórico de ações
+- Estado antes/depois
+- Time travel debugging
+
+---
+
+## Uso no Componente
+
+```html
+<input [ngModel]="books.query()" (ngModelChange)="books.search($event)" />
+<ul>
+  <li *ngFor="let b of books.booksToShow()">
+    {{ b.title }}
+    <button (click)="books.toggleFavorite(b)">★</button>
+  </li>
+</ul>
+```
+
+---
+
+## Testes
+
+Adicione testes unitários para:
+
+- Verificar computeds (`booksToShow`)
+- Métodos do Facade: `search`, `toggleFavorite`
+- Integração do DevTools (mockando o extension)
+
+---
+
+> 🎓 Projeto de estudo sobre **Angular Signals** + **Facade**

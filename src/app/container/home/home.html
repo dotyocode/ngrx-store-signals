@@ -1,0 +1,15 @@
+<div class="p-4">
+  <div class="mb-10">
+    <p class="font-bold text-4xl">NgRx Signal Books</p>
+    <p>Welcome to the NgRx Signal Books app!</p>
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+    @for(book of books.books(); track book.id) {
+    <app-card-book
+      [author]="book.author"
+      [title]="book.title"
+      (favoriteClick)="favoriteBook(book)"
+    ></app-card-book>
+    }
+  </div>
+</div>
