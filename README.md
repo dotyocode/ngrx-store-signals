@@ -151,16 +151,6 @@ export class FavoritesComponent implements OnInit {
 
 ---
 
-## Uso de DevTools
-
-Abra o **Redux DevTools** no navegador e veja o store **BooksStore**:
-
-- Histórico de ações
-- Estado antes/depois
-- Time travel debugging
-
----
-
 ## Uso no Componente
 
 ```html
